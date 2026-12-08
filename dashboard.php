@@ -46,6 +46,15 @@ foreach ($allTransactions as $tx) {
 }
 $balance = array_sum($wallets);
 
+// Қаржылық кеңес: ең көп шығын болған категорияны анықтау
+$topCategoryStmt = $pdo->prepare("SELECT category, SUM(amount) AS total_spent FROM transactions WHERE user_id = :uid AND type = 'expense' GROUP BY category ORDER BY total_spent DESC LIMIT 1");
+$topCategoryStmt->execute([':uid' => $userId]);
+$topCategory = $topCategoryStmt->fetch();
+$personalTip = $topCategory
+    ? '«' . $topCategory['category'] . '» санатына ең көп шығын жұмсалған. Келесі айда осы санатқа бюджет шегін белгілеп көріңіз.'
+    : 'Шығындарыңызды тұрақты тіркеп, апталық бюджет жоспарын жасап көріңіз.';
+
+
 // Іздеу және сүзгі шарттары — барлығы серверде SQL арқылы орындалады
 $where = ['user_id = :uid'];
 $params = [':uid' => $userId];
@@ -99,6 +108,11 @@ include 'includes/header.php';
 <small>ҚАРЖЫЛЫҚ ШОЛУ</small>
 <h1>Қайырлы күн, <?=e($_SESSION['user_name'] ?? 'Қолданушы')?>! 👋</h1>
 <?php if ($notice): ?><div class="success"><?=e($notice)?></div><?php endif; ?>
+<?php if ($balance < 10000): ?>
+ <div class="balance-alert"><strong>⚠ Қаражатыңыз аз қалды</strong><p>Баланс 10 000 ₸-ден төмен. Шығындарыңызды бақылап, үнемдеуге тырысыңыз.</p></div>
+<?php elseif ($balance < 30000): ?>
+ <div class="balance-notice"><strong>Қаржыңызды жоспарлаңыз</strong><p>Баланс 30 000 ₸-ден төмен. Алдағы шығындарды алдын ала есептегеніңіз дұрыс.</p></div>
+<?php endif; ?>
 <div class="stats">
  <article><span>Жалпы баланс</span><h2><?=money($balance)?></h2></article>
  <article><span>Жалпы кіріс</span><h2 class="green"><?=money($income)?></h2></article>
@@ -154,5 +168,15 @@ include 'includes/header.php';
 <section class="panel"><h3>Менің әмияндарым</h3><div class="wallets">
  <?php foreach ($wallets as $wallet => $amount): ?><div><?=e($wallet)?><strong><?=money($amount)?></strong></div><?php endforeach; ?>
 </div></section>
+<section class="panel tips-panel">
+ <h3>💡 Қаржылық сауаттылық кеңестері</h3>
+ <div class="tips-grid">
+  <article><strong>Бюджет жасаңыз</strong><p>Ай сайынғы кіріс пен міндетті шығындарды алдын ала жоспарлаңыз.</p></article>
+  <article><strong>Шығынды тіркеңіз</strong><p>Күнделікті сатып алуларды жазып, ақшаңыздың қайда кететінін бақылаңыз.</p></article>
+  <article><strong>Жинақ қалыптастырыңыз</strong><p>Мүмкіндік болса, кірістің бір бөлігін күтпеген жағдайларға сақтап қойыңыз.</p></article>
+  <article><strong>Қажет пен қалауды ажыратыңыз</strong><p>Сатып алмас бұрын заттың шынымен қажет екенін ойланып көріңіз.</p></article>
+ </div>
+ <div class="personal-tip"><strong>Сізге ұсыныс:</strong> <?=e($personalTip)?></div>
+</section>
 </main>
 <?php include 'includes/footer.php'; ?>
